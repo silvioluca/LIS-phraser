@@ -135,37 +135,64 @@ export async function removeWordFromCategory(id, wordPath) {
   return category;
 }
 
-// ---------- Video registrati (Cloudinary, upload firmato dal server solo per gli editor) ----------
+// ---------- Video degli editor (Cloudinary, upload firmato dal server) ----------
 
 // Taglio e ritaglio diventano una "trasformazione in ingresso": Cloudinary la applica
 // al caricamento e salva solo il video risultante, gia' convertito in MP4.
+// "ac_none" toglie sempre l'audio: i video allegati dal telefono di solito lo contengono.
+// "c_limit" riduce i video oltre 1280px senza ingrandire quelli piu' piccoli.
+// edits e' null quando il browser non riesce a mostrare il video: si carica intero.
 function buildTransformation(edits) {
+  const base = ['ac_none'];
   const steps = [];
-  const trimParts = [];
-  if (edits.start > 0.05) trimParts.push(`so_${edits.start.toFixed(2)}`);
-  if (edits.end < edits.duration - 0.05) trimParts.push(`eo_${edits.end.toFixed(2)}`);
-  if (trimParts.length) steps.push(trimParts.join(','));
 
-  const { crop, frameWidth: width, frameHeight: height } = edits;
-  const isFullFrame = crop.x <= 0.001 && crop.y <= 0.001 && crop.w >= 0.999 && crop.h >= 0.999;
-  if (!isFullFrame && width && height) {
-    const even = (n) => Math.max(2, Math.floor(n / 2) * 2); // H.264 richiede lati pari
-    const x = Math.round(crop.x * width);
-    const y = Math.round(crop.y * height);
-    const w = even(Math.min(crop.w * width, width - x));
-    const h = even(Math.min(crop.h * height, height - y));
-    steps.push(`c_crop,x_${x},y_${y},w_${w},h_${h}`);
+  if (edits) {
+    if (edits.start > 0.05) base.push(`so_${edits.start.toFixed(2)}`);
+    if (edits.end < edits.duration - 0.05) base.push(`eo_${edits.end.toFixed(2)}`);
+
+    const { crop, frameWidth: width, frameHeight: height } = edits;
+    const isFullFrame = crop.x <= 0.001 && crop.y <= 0.001 && crop.w >= 0.999 && crop.h >= 0.999;
+    if (!isFullFrame && width && height) {
+      const even = (n) => Math.max(2, Math.floor(n / 2) * 2); // H.264 richiede lati pari
+      const x = Math.round(crop.x * width);
+      const y = Math.round(crop.y * height);
+      const w = even(Math.min(crop.w * width, width - x));
+      const h = even(Math.min(crop.h * height, height - y));
+      steps.push(`c_crop,x_${x},y_${y},w_${w},h_${h}`);
+    }
   }
-  return steps.join('/');
+
+  return [base.join(','), ...steps, 'c_limit,w_1280,h_1280'].join('/');
 }
 
-export async function uploadRecordedVideo(blob, edits) {
+// fetch non comunica l'avanzamento dell'invio, XMLHttpRequest si'.
+function postWithProgress(url, body, { onProgress, signal }) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(new Error('Caricamento annullato')); return; }
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch { /* risposta non JSON, gestita sotto */ }
+      if (xhr.status >= 200 && xhr.status < 300 && data) resolve(data);
+      else reject(new Error(data?.error?.message || `Cloudinary ha risposto con errore ${xhr.status}`));
+    };
+    xhr.onerror = () => reject(new Error('Connessione interrotta. Controlla la rete e riprova.'));
+    xhr.onabort = () => reject(new Error('Caricamento annullato'));
+    signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(body);
+  });
+}
+
+export async function uploadVideo(blob, edits, { onProgress, signal }) {
   if (!auth.currentUser) throw new Error('Accesso richiesto');
   const idToken = await auth.currentUser.getIdToken();
   const sigRes = await fetch(`${API_BASE}/api/upload-signature`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ transformation: buildTransformation(edits) }),
+    signal,
   });
   const sig = await sigRes.json();
   if (!sigRes.ok) throw new Error(sig.error || 'Autorizzazione upload negata');
@@ -176,12 +203,11 @@ export async function uploadRecordedVideo(blob, edits) {
   formData.append('signature', sig.signature);
   Object.entries(sig.params).forEach(([k, v]) => formData.append(k, v));
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${sig.cloudName}/video/upload`, {
-    method: 'POST',
-    body: formData,
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || 'Upload video fallito');
+  const data = await postWithProgress(
+    `https://api.cloudinary.com/v1_1/${sig.cloudName}/video/upload`,
+    formData,
+    { onProgress, signal },
+  );
 
   return {
     videoUrl: data.secure_url,

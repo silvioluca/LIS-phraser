@@ -7,7 +7,7 @@ import {
   listPhrases, createPhrase, updatePhrase, deletePhrase,
   listCategories, createCategory, deleteCategory, setCategoryCover,
   addWordToCategory, removeWordFromCategory,
-  uploadRecordedVideo,
+  uploadVideo,
 } from './data-store.js';
 
 const state = {
@@ -18,6 +18,10 @@ const ICONS = {
   edit: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
 };
+
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
 
 // ---------- Navigazione e accesso ----------
 const pageHome = document.getElementById('page-home');
@@ -226,7 +230,7 @@ function renderPhraseWords() {
       const card = document.createElement('div');
       card.className = 'word-card';
       card.innerHTML = `
-        <button class="remove-word" title="Rimuovi">✕</button>
+        <button class="remove-word thumb-btn thumb-btn-right" title="Rimuovi" aria-label="Rimuovi ${escapeHtml(w.title)}">${icon('close')}</button>
         <video src="${w.videoUrl}" poster="${w.poster || ''}" muted loop playsinline preload="metadata"></video>
         <div class="word-label">${escapeHtml(w.title)}</div>
       `;
@@ -275,8 +279,8 @@ function loadWordAt(i) {
 }
 
 sequencePlayer.addEventListener('ended', () => loadWordAt(playerIndex + 1));
-sequencePlayer.addEventListener('play', () => { playerPlayPauseBtn.textContent = '⏸'; });
-sequencePlayer.addEventListener('pause', () => { playerPlayPauseBtn.textContent = '▶'; });
+sequencePlayer.addEventListener('play', () => { playerPlayPauseBtn.innerHTML = icon('pause'); });
+sequencePlayer.addEventListener('pause', () => { playerPlayPauseBtn.innerHTML = icon('play'); });
 
 function openPlayer(words, onWordChange) {
   if (!words || words.length === 0) return;
@@ -315,8 +319,12 @@ playerModal.addEventListener('click', (e) => {
 
 playSequenceBtn.addEventListener('click', () => openPlayer(state.phraseWords));
 
-// ---------- Registrazione segni (usata dagli editor nel glossario) ----------
+// ---------- Video degli editor: registrato dalla fotocamera o allegato da file ----------
 const recordModal = document.getElementById('record-modal');
+const recordHeading = document.getElementById('record-heading');
+const recordStage = document.querySelector('.record-stage');
+const recordRetryLabel = document.getElementById('record-retry-label');
+const attachInput = document.getElementById('attach-input');
 const recordVideo = document.getElementById('record-preview');
 const recordTitleInput = document.getElementById('record-title');
 const recordCloseBtn = document.getElementById('record-close');
@@ -335,7 +343,16 @@ const cropResetBtn = document.getElementById('crop-reset');
 
 const MIN_TRIM_SECONDS = 0.3;
 const MIN_CROP = 0.15; // frazione minima del lato del video
+const MAX_VIDEO_MB = 100; // limite per video del piano gratuito di Cloudinary
+const VIDEO_EXTENSIONS = /\.(mp4|m4v|mov|webm|mkv|avi|3gp|3g2|mpe?g|ogv)$/i;
+// Safari su iPhone meno recenti registra solo in MP4
+const RECORD_TYPES = ['video/webm', 'video/mp4'];
 
+let recordSource = 'camera'; // 'camera' | 'file'
+let recordSession = 0; // cambia a ogni apertura/chiusura: invalida le operazioni rimaste in corso
+let canEdit = false; // false se il browser non riesce a mostrare il video allegato
+let previewUrl = null;
+let uploadAbort = null;
 let mediaStream = null;
 let mediaRecorder = null;
 let recordedChunks = [];
@@ -347,24 +364,101 @@ let trim = { start: 0, end: 0 };
 let crop = { x: 0, y: 0, w: 1, h: 1 }; // in frazioni del fotogramma
 let editLocked = false;
 
-async function openRecordModal(onSave) {
-  recordOnSave = onSave;
-  recordModal.classList.remove('hidden');
-  recordTitleInput.value = '';
-  recordedBlob = null;
-  recordStatus.textContent = '';
+function resetRecordState() {
+  recordSession += 1;
+  if (uploadAbort) uploadAbort.abort();
+  uploadAbort = null;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.onstop = null;
+    mediaRecorder.stop();
+  }
+  stopStream();
   recordVideo.ontimeupdate = null;
+  recordVideo.onended = null;
+  recordVideo.pause();
+  recordVideo.srcObject = null;
+  recordVideo.removeAttribute('src');
+  recordVideo.load();
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  recordedBlob = null;
+  canEdit = false;
+  recordStatus.textContent = '';
+  return recordSession;
+}
+
+async function openRecordModal(onSave) {
+  const session = resetRecordState();
+  recordSource = 'camera';
+  recordOnSave = onSave;
+  recordHeading.textContent = 'Registra un video';
+  recordTitleInput.value = '';
+  recordModal.classList.remove('hidden');
   setRecordButtons('idle');
+
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    recordStatus.textContent = 'Questo browser non permette di registrare. Chiudi e usa "Allega un video".';
+    return;
+  }
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    recordVideo.srcObject = mediaStream;
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    if (session !== recordSession) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    mediaStream = stream;
+    recordVideo.srcObject = stream;
     recordVideo.muted = true;
     recordVideo.loop = false;
+    setRecordButtons('idle');
     await recordVideo.play();
   } catch (err) {
-    recordStatus.textContent = `Impossibile accedere alla webcam: ${err.message}`;
+    if (session !== recordSession) return;
+    recordStatus.textContent = `Fotocamera non disponibile: ${err.message}. Controlla i permessi del browser, oppure chiudi e usa "Allega un video".`;
   }
 }
+
+function validateVideoFile(file) {
+  const isVideo = file.type ? file.type.startsWith('video/') : VIDEO_EXTENSIONS.test(file.name);
+  if (!isVideo) return `"${file.name}" non è un video. Scegli un file video, per esempio MP4 o MOV.`;
+  if (file.size === 0) return `"${file.name}" è vuoto. Scegli un altro video.`;
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+    const mb = Math.ceil(file.size / (1024 * 1024));
+    return `Il video pesa ${mb} MB, il massimo è ${MAX_VIDEO_MB} MB. Accorcialo sul dispositivo o scegline un altro.`;
+  }
+  return null;
+}
+
+async function openAttachedVideo(file, onSave) {
+  const session = resetRecordState();
+  const replacing = recordSource === 'file' && !recordModal.classList.contains('hidden');
+  recordSource = 'file';
+  recordOnSave = onSave;
+  recordHeading.textContent = 'Allega un video';
+  if (!replacing) recordTitleInput.value = '';
+  recordedBlob = file;
+  recordModal.classList.remove('hidden');
+  setRecordButtons('loading');
+  recordStatus.textContent = 'Apertura del video...';
+  await startEditing(session, 0);
+}
+
+let attachOnSave = null;
+
+function pickVideoFile(onSave) {
+  attachOnSave = onSave;
+  attachInput.value = ''; // permette di riscegliere lo stesso file
+  attachInput.click();
+}
+
+attachInput.addEventListener('change', () => {
+  const file = attachInput.files[0];
+  if (!file) return;
+  const problem = validateVideoFile(file);
+  if (problem) { showMessage(problem); return; }
+  closeAddwordModal();
+  openAttachedVideo(file, attachOnSave);
+});
 
 function stopStream() {
   if (mediaStream) {
@@ -374,30 +468,45 @@ function stopStream() {
 }
 
 function closeRecordModal() {
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.onstop = null;
-    mediaRecorder.stop();
-  }
-  stopStream();
-  recordVideo.ontimeupdate = null;
-  recordVideo.srcObject = null;
-  recordVideo.removeAttribute('src');
+  resetRecordState();
   recordModal.classList.add('hidden');
 }
 
 function setRecordButtons(mode) {
-  // mode: 'idle' | 'recording' | 'preview' | 'uploading'
-  const editing = mode === 'preview' || mode === 'uploading';
+  // mode: 'idle' | 'recording' | 'loading' | 'preview' | 'uploading'
+  const hasVideo = mode === 'preview' || mode === 'uploading';
+  const showEditor = hasVideo && canEdit;
   recordStartBtn.classList.toggle('hidden', mode !== 'idle');
+  recordStartBtn.disabled = !mediaStream;
   recordStopBtn.classList.toggle('hidden', mode !== 'recording');
   recordRetryBtn.classList.toggle('hidden', mode !== 'preview');
+  recordRetryLabel.textContent = recordSource === 'file' ? 'Cambia video' : 'Riprova';
   recordSaveBtn.disabled = mode !== 'preview';
   recordSaveBtn.textContent = mode === 'uploading' ? 'Caricamento...' : 'Usa questo segno';
-  editPanel.classList.toggle('hidden', !editing);
-  cropBox.classList.toggle('hidden', !editing);
+  recordStage.classList.toggle('is-hidden', hasVideo && !canEdit);
+  editPanel.classList.toggle('hidden', !showEditor);
+  cropBox.classList.toggle('hidden', !showEditor);
+  recordTitleInput.disabled = mode === 'uploading';
+  cropResetBtn.disabled = mode === 'uploading';
   editLocked = mode === 'uploading';
   trimStartInput.disabled = editLocked;
   trimEndInput.disabled = editLocked;
+}
+
+function waitForMetadata(video) {
+  return new Promise((resolve, reject) => {
+    const finish = (fn, value) => {
+      clearTimeout(timer);
+      video.removeEventListener('loadedmetadata', onOk);
+      video.removeEventListener('error', onError);
+      fn(value);
+    };
+    const onOk = () => finish(resolve);
+    const onError = () => finish(reject, new Error('Formato non leggibile'));
+    const timer = setTimeout(() => finish(reject, new Error('Tempo scaduto')), 15000);
+    video.addEventListener('loadedmetadata', onOk);
+    video.addEventListener('error', onError);
+  });
 }
 
 // I webm prodotti da MediaRecorder spesso dichiarano durata "Infinity": un seek
@@ -414,13 +523,9 @@ function resolveDuration(video, fallback) {
     };
     const onChange = () => { if (Number.isFinite(video.duration)) done(); };
     const timer = setTimeout(done, 1500);
-    const start = () => {
-      if (Number.isFinite(video.duration) && video.duration > 0) { done(); return; }
-      video.addEventListener('durationchange', onChange);
-      video.currentTime = 1e7;
-    };
-    if (video.readyState >= 1) start();
-    else video.addEventListener('loadedmetadata', start, { once: true });
+    if (Number.isFinite(video.duration) && video.duration > 0) { done(); return; }
+    video.addEventListener('durationchange', onChange);
+    video.currentTime = 1e7;
   });
 }
 
@@ -433,11 +538,14 @@ function renderTrim() {
   const endPct = (trim.end / videoDuration) * 100;
   trimFill.style.left = `${startPct}%`;
   trimFill.style.width = `${endPct - startPct}%`;
+  // Vicini al bordo destro i cursori si coprono: resta sopra quello che puo' ancora muoversi.
+  trimStartInput.style.zIndex = startPct > 50 ? 2 : 1;
+  trimEndInput.style.zIndex = startPct > 50 ? 1 : 2;
   trimLabel.textContent = `${formatSeconds(trim.start)} – ${formatSeconds(trim.end)} (${formatSeconds(trim.end - trim.start)})`;
 }
 
 function onTrimInput(changed) {
-  const minGap = (MIN_TRIM_SECONDS / videoDuration) * 1000;
+  const minGap = Math.min(1000, (MIN_TRIM_SECONDS / videoDuration) * 1000);
   let s = Number(trimStartInput.value);
   let e = Number(trimEndInput.value);
   if (e - s < minGap) {
@@ -476,6 +584,10 @@ cropBox.addEventListener('pointerdown', (e) => {
   const startX = e.clientX;
   const startY = e.clientY;
   const orig = { ...crop };
+  // Il riquadro deve restare abbastanza grande da contenere le maniglie senza che si coprano.
+  const minPx = cropBox.querySelector('.crop-handle').offsetWidth * 2 + 8;
+  const minW = Math.min(1, Math.max(MIN_CROP, minPx / rect.width));
+  const minH = Math.min(1, Math.max(MIN_CROP, minPx / rect.height));
   cropBox.setPointerCapture(e.pointerId);
 
   const onMove = (ev) => {
@@ -487,15 +599,15 @@ cropBox.addEventListener('pointerdown', (e) => {
       y = Math.min(Math.max(0, orig.y + dy), 1 - orig.h);
     } else {
       if (corner.includes('w')) {
-        x = Math.min(Math.max(0, orig.x + dx), orig.x + orig.w - MIN_CROP);
+        x = Math.min(Math.max(0, orig.x + dx), orig.x + orig.w - minW);
         w = orig.x + orig.w - x;
       }
-      if (corner.includes('e')) w = Math.min(Math.max(MIN_CROP, orig.w + dx), 1 - orig.x);
+      if (corner.includes('e')) w = Math.min(Math.max(minW, orig.w + dx), 1 - orig.x);
       if (corner.includes('n')) {
-        y = Math.min(Math.max(0, orig.y + dy), orig.y + orig.h - MIN_CROP);
+        y = Math.min(Math.max(0, orig.y + dy), orig.y + orig.h - minH);
         h = orig.y + orig.h - y;
       }
-      if (corner.includes('s')) h = Math.min(Math.max(MIN_CROP, orig.h + dy), 1 - orig.y);
+      if (corner.includes('s')) h = Math.min(Math.max(minH, orig.h + dy), 1 - orig.y);
     }
     crop = { x, y, w, h };
     renderCrop();
@@ -510,13 +622,34 @@ cropBox.addEventListener('pointerdown', (e) => {
   cropBox.addEventListener('pointercancel', onUp);
 });
 
-async function startEditing() {
+async function startEditing(session, fallbackDuration) {
+  previewUrl = URL.createObjectURL(recordedBlob);
   recordVideo.srcObject = null;
-  recordVideo.src = URL.createObjectURL(recordedBlob);
   recordVideo.muted = true;
   recordVideo.loop = false;
-  const measured = (performance.now() - recordStartedAt) / 1000;
-  videoDuration = await resolveDuration(recordVideo, measured);
+  let duration = 0;
+  try {
+    const ready = waitForMetadata(recordVideo);
+    recordVideo.src = previewUrl;
+    await ready;
+    if (session !== recordSession) return;
+    duration = await resolveDuration(recordVideo, fallbackDuration);
+  } catch {
+    duration = 0;
+  }
+  if (session !== recordSession) return;
+
+  // Alcuni formati (es. HEVC degli iPhone su certi computer) non sono leggibili dal
+  // browser, ma Cloudinary li converte comunque: si puo' caricare il video intero.
+  canEdit = duration > 0 && recordVideo.videoWidth > 0;
+  if (!canEdit) {
+    recordStatus.textContent = 'Questo browser non riesce a mostrare il video. Puoi caricarlo intero, senza tagliarlo, oppure sceglierne un altro.';
+    setRecordButtons('preview');
+    return;
+  }
+
+  recordStatus.textContent = '';
+  videoDuration = duration;
   trim = { start: 0, end: videoDuration };
   trimStartInput.value = 0;
   trimEndInput.value = 1000;
@@ -528,23 +661,31 @@ async function startEditing() {
       recordVideo.currentTime = trim.start;
     }
   };
-  recordVideo.onended = () => { recordVideo.currentTime = trim.start; recordVideo.play(); };
-  recordVideo.play();
+  recordVideo.onended = () => { recordVideo.currentTime = trim.start; recordVideo.play().catch(() => {}); };
+  recordVideo.play().catch(() => {});
   setRecordButtons('preview');
 }
 
 recordCloseBtn.addEventListener('click', closeRecordModal);
-recordModal.addEventListener('click', (e) => { if (e.target === recordModal) closeRecordModal(); });
+recordModal.addEventListener('click', (e) => {
+  // Un tocco fuori dalla finestra non deve far perdere un video gia' pronto o in registrazione.
+  const isRecording = mediaRecorder && mediaRecorder.state !== 'inactive';
+  if (e.target === recordModal && !recordedBlob && !isRecording) closeRecordModal();
+});
 
 recordStartBtn.addEventListener('click', () => {
   if (!mediaStream) return;
+  const session = recordSession;
+  const mimeType = RECORD_TYPES.find((t) => MediaRecorder.isTypeSupported(t));
   recordedChunks = [];
-  mediaRecorder = new MediaRecorder(mediaStream, { mimeType: 'video/webm' });
+  mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : {});
   mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
   mediaRecorder.onstop = () => {
-    recordedBlob = new Blob(recordedChunks, { type: 'video/webm' });
+    const measured = (performance.now() - recordStartedAt) / 1000;
+    recordedBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || mimeType });
     stopStream();
-    startEditing();
+    setRecordButtons('loading');
+    startEditing(session, measured);
   };
   recordStartedAt = performance.now();
   mediaRecorder.start();
@@ -558,11 +699,13 @@ recordStopBtn.addEventListener('click', () => {
 });
 
 recordRetryBtn.addEventListener('click', () => {
-  recordVideo.ontimeupdate = null;
-  recordVideo.onended = null;
-  recordVideo.removeAttribute('src');
-  recordedBlob = null;
+  if (recordSource === 'file') {
+    pickVideoFile(recordOnSave);
+    return;
+  }
+  const title = recordTitleInput.value;
   openRecordModal(recordOnSave);
+  recordTitleInput.value = title;
 });
 
 recordSaveBtn.addEventListener('click', async () => {
@@ -572,20 +715,35 @@ recordSaveBtn.addEventListener('click', async () => {
     return;
   }
   if (!recordedBlob) return;
+  const session = recordSession;
+  const edits = canEdit ? {
+    start: trim.start,
+    end: trim.end,
+    duration: videoDuration,
+    crop: { ...crop },
+    frameWidth: recordVideo.videoWidth,
+    frameHeight: recordVideo.videoHeight,
+  } : null;
+  uploadAbort = new AbortController();
   setRecordButtons('uploading');
+  recordStatus.textContent = 'Preparazione del caricamento...';
   try {
-    const edits = {
-      start: trim.start,
-      end: trim.end,
-      duration: videoDuration,
-      crop: { ...crop },
-      frameWidth: recordVideo.videoWidth,
-      frameHeight: recordVideo.videoHeight,
-    };
-    const { videoUrl, poster, path } = await uploadRecordedVideo(recordedBlob, edits);
+    const { videoUrl, poster, path } = await uploadVideo(recordedBlob, edits, {
+      signal: uploadAbort.signal,
+      onProgress: (fraction) => {
+        if (session !== recordSession) return;
+        recordStatus.textContent = fraction < 1
+          ? `Caricamento: ${Math.round(fraction * 100)}%. Chiudi la finestra per annullare.`
+          : 'Elaborazione del video...';
+      },
+    });
+    if (session !== recordSession) return;
     await recordOnSave({ title, videoUrl, poster, path, source: 'custom' });
-    closeRecordModal();
+    if (session === recordSession) closeRecordModal();
   } catch (err) {
+    if (session !== recordSession) return;
+    uploadAbort = null;
+    recordStatus.textContent = '';
     setRecordButtons('preview');
     showMessage(`Impossibile caricare il video: ${err.message}`);
   }
@@ -626,9 +784,19 @@ async function loadSavedPhrases() {
   }
 }
 
+// Solo con il mouse: su touch il browser simula l'ingresso del puntatore al tocco
+// ma non l'uscita, e l'anteprima resterebbe in riproduzione dietro il player.
+function onMouseHover(el, enter, leave) {
+  el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') enter(); });
+  el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') leave(); });
+}
+
 function attachHoverPreview(el, video) {
-  el.addEventListener('mouseenter', () => video.play().catch(() => {}));
-  el.addEventListener('mouseleave', () => { video.pause(); video.currentTime = 0; });
+  onMouseHover(
+    el,
+    () => video.play().catch(() => {}),
+    () => { video.pause(); video.currentTime = 0; },
+  );
 }
 
 function stopMiniThumbs(thumbsEl) {
@@ -691,8 +859,8 @@ function renderSavedPhrases(phrases) {
           <input class="edit-tags" type="text" value="${escapeHtml((p.tags || []).join(', '))}" placeholder="Tag separati da virgola">
         </div>
         <div class="saved-actions">
-          <button class="icon-btn btn-confirm-icon btn-confirm-edit" title="Salva modifiche">✓</button>
-          <button class="icon-btn btn-cancel-edit" title="Annulla">✕</button>
+          <button class="icon-btn btn-confirm-icon btn-confirm-edit" title="Salva modifiche" aria-label="Salva modifiche">${icon('check')}</button>
+          <button class="icon-btn btn-cancel-edit" title="Annulla" aria-label="Annulla">${icon('close')}</button>
         </div>
       `;
       header.querySelector('.edit-name').addEventListener('click', (e) => e.stopPropagation());
@@ -720,15 +888,15 @@ function renderSavedPhrases(phrases) {
         ? `<div class="saved-tags">${p.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join('')}</div>`
         : '';
       header.innerHTML = `
-        <div>
+        <div class="saved-info">
           <div class="saved-name">${escapeHtml(p.name)}</div>
           <div class="saved-meta">${p.words.length} parole · ${date}</div>
           ${tagsHtml}
         </div>
         <div class="saved-actions">
-          <button class="icon-btn btn-play" title="Riproduci">▶</button>
-          <button class="icon-btn btn-edit" title="Modifica">${ICONS.edit}</button>
-          <button class="icon-btn btn-danger-icon btn-delete" title="Elimina">${ICONS.trash}</button>
+          <button class="icon-btn btn-play" title="Riproduci" aria-label="Riproduci">${icon('play')}</button>
+          <button class="icon-btn btn-edit" title="Modifica" aria-label="Modifica">${ICONS.edit}</button>
+          <button class="icon-btn btn-danger-icon btn-delete" title="Elimina" aria-label="Elimina">${ICONS.trash}</button>
         </div>
       `;
       header.querySelector('.btn-play').addEventListener('click', (e) => {
@@ -764,8 +932,7 @@ function renderSavedPhrases(phrases) {
     });
 
     if (!isEditing) {
-      item.addEventListener('mouseenter', () => playMiniThumbs(thumbs));
-      item.addEventListener('mouseleave', () => stopMiniThumbs(thumbs));
+      onMouseHover(item, () => playMiniThumbs(thumbs), () => stopMiniThumbs(thumbs));
       item.addEventListener('click', () => {
         stopMiniThumbs(thumbs);
         const cards = Array.from(thumbs.querySelectorAll('.mini-card'));
@@ -846,10 +1013,7 @@ function renderSubjectGrid(categories) {
       </div>
     `;
     const video = card.querySelector('video');
-    if (video) {
-      card.addEventListener('mouseenter', () => video.play());
-      card.addEventListener('mouseleave', () => { video.pause(); video.currentTime = 0; });
-    }
+    if (video) attachHoverPreview(card, video);
     card.addEventListener('click', () => openCategoryDetail(cat.id));
     subjectGridEl.appendChild(card);
   });
@@ -923,13 +1087,14 @@ function renderCategoryGrid(gridEl, category) {
     const square = document.createElement('div');
     square.className = `square-card${isCover ? ' is-cover' : ''}`;
     square.innerHTML = `
-      <button class="square-remove editor-only" title="Rimuovi dalla materia">✕</button>
-      <button class="square-cover editor-only" title="Usa come copertina della materia">${STAR_ICON}</button>
+      <button class="square-remove thumb-btn thumb-btn-right editor-only" title="Rimuovi dalla materia" aria-label="Rimuovi ${escapeHtml(w.title)} dalla materia">${icon('close')}</button>
+      <button class="square-cover thumb-btn thumb-btn-left editor-only" title="Usa come copertina della materia" aria-label="Usa ${escapeHtml(w.title)} come copertina">${STAR_ICON}</button>
       <video src="${w.videoUrl}" poster="${w.poster || ''}" muted loop playsinline preload="metadata"></video>
       <span class="square-label">${escapeHtml(w.title)}</span>
     `;
     square.querySelector('.square-remove').addEventListener('click', async (e) => {
       e.stopPropagation();
+      if (!await showConfirm(`Togliere "${w.title}" da ${category.name}?`)) return;
       try {
         const updatedCat = await removeWordFromCategory(category.id, w.path);
         if (updatedCat) { currentCategory = updatedCat; renderCategoryGrid(gridEl, updatedCat); }
@@ -951,13 +1116,14 @@ function renderCategoryGrid(gridEl, category) {
   });
 }
 
-// ---------- Modale "Aggiungi segno" / "Cambia copertina" (cerca sui siti oppure registra) ----------
+// ---------- Modale "Aggiungi segno" / "Cambia copertina" (cerca, registra o allega) ----------
 const addwordModal = document.getElementById('addword-modal');
 const addwordTitleEl = document.getElementById('addword-title');
 const addwordSubtitleEl = document.getElementById('addword-subtitle');
 const addwordSearch = document.getElementById('addword-search');
 const addwordResults = document.getElementById('addword-results');
 const addwordRecordBtn = document.getElementById('addword-record-btn');
+const addwordAttachBtn = document.getElementById('addword-attach-btn');
 const addwordCloseBtn = document.getElementById('addword-close');
 
 let addwordTimer = null;
@@ -979,7 +1145,7 @@ function openAddwordModal(mode) {
     addwordSubtitleEl.textContent = 'Il segno scelto diventa la copertina della card nel glossario, senza essere aggiunto ai segni della materia.';
   } else {
     addwordTitleEl.textContent = `Aggiungi un segno a ${currentCategory.name}`;
-    addwordSubtitleEl.textContent = 'Clicca i risultati per aggiungerli: puoi aggiungerne più di uno.';
+    addwordSubtitleEl.textContent = 'Cerca una parola e scegli i risultati da aggiungere, anche più di uno.';
   }
   addwordSearch.value = '';
   addwordResults.innerHTML = '';
@@ -997,10 +1163,17 @@ changeCoverBtn.addEventListener('click', () => openAddwordModal('cover'));
 addwordCloseBtn.addEventListener('click', closeAddwordModal);
 addwordModal.addEventListener('click', (e) => { if (e.target === addwordModal) closeAddwordModal(); });
 
+function customVideoHandler() {
+  return addwordMode === 'cover' ? applyCover : addWordToCurrentCategory;
+}
+
 addwordRecordBtn.addEventListener('click', () => {
   closeAddwordModal();
-  openRecordModal(addwordMode === 'cover' ? applyCover : addWordToCurrentCategory);
+  openRecordModal(customVideoHandler());
 });
+
+// Il modale resta aperto finche' non si sceglie un file: annullando si torna qui.
+addwordAttachBtn.addEventListener('click', () => pickVideoFile(customVideoHandler()));
 
 addwordSearch.addEventListener('input', () => {
   clearTimeout(addwordTimer);

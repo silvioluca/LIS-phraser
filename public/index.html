@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>LIS Phraser</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -10,27 +10,46 @@
 </head>
 <body>
 
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-signout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="m23 7-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L3 10"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14"/><path d="M16 5v14"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8z" fill="currentColor"/><path d="M5 5v14"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></symbol>
+  </svg>
+
   <header class="site-header">
     <div class="header-inner">
       <button class="brand" data-nav="home">
-        <svg class="brand-mark" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M11 22v-9.5a1.5 1.5 0 0 1 3 0V17m0-6.5a1.5 1.5 0 0 1 3 0V17m0-5a1.5 1.5 0 0 1 3 0V18m0-3a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.6-2.15L9 19.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M11 22v-9.5a1.5 1.5 0 0 1 3 0V17m0-6.5a1.5 1.5 0 0 1 3 0V17m0-5a1.5 1.5 0 0 1 3 0V18m0-3a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.6-2.15L9 19.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>LIS Phraser</span>
       </button>
 
-      <nav class="site-nav">
-        <button class="nav-link active" data-nav="home">Home</button>
-        <button class="nav-link" data-nav="glossario">Glossario</button>
-        <button class="nav-link" data-nav="dizionario">Dizionario</button>
-        <button class="nav-link" data-nav="saved">Frasi salvate</button>
+      <nav class="site-nav" aria-label="Menu principale">
+        <button class="nav-link active" data-nav="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+        <button class="nav-link" data-nav="glossario"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg>Glossario</button>
+        <button class="nav-link" data-nav="dizionario"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Dizionario</button>
+        <button class="nav-link" data-nav="saved"><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg>Frasi salvate</button>
       </nav>
 
       <div class="header-actions">
         <button id="login-btn" class="btn-primary">Accedi</button>
         <div id="user-box" class="user-box hidden">
           <span id="user-email" class="user-email"></span>
-          <button id="signout-btn" class="icon-btn" title="Esci">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          </button>
+          <button id="signout-btn" class="icon-btn" title="Esci" aria-label="Esci"><svg class="icon" aria-hidden="true"><use href="#i-signout"/></svg></button>
         </div>
       </div>
     </div>
@@ -81,23 +100,17 @@
         </div>
         <div class="feature-grid">
           <div class="feature-card">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </div>
+            <svg class="icon feature-icon" aria-hidden="true"><use href="#i-book"/></svg>
             <h3>Glossario per materia</h3>
             <p>Le materie del liceo, ognuna con i suoi segni, consultabili liberamente con anteprima video.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </div>
+            <svg class="icon feature-icon" aria-hidden="true"><use href="#i-search"/></svg>
             <h3>Dizionario e frasi</h3>
             <p>Cerca le parole su SpreadTheSign e Signsuisse e mettile in sequenza per formare frasi complete.</p>
           </div>
           <div class="feature-card">
-            <div class="feature-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            </div>
+            <svg class="icon feature-icon" aria-hidden="true"><use href="#i-bookmark"/></svg>
             <h3>Frasi salvate</h3>
             <p>Con un account Google salvi le tue frasi e le ritrovi in qualsiasi momento, da qualsiasi dispositivo.</p>
           </div>
@@ -128,12 +141,12 @@
       <div class="create-stage is-empty">
         <div class="page-intro page-intro-center">
           <h1>Dizionario LIS</h1>
-          <p>Cerca una parola in italiano: troverai i segni corrispondenti nei dizionari SpreadTheSign e Signsuisse. Clicca un risultato per vederlo a schermo grande e aggiungerlo alla frase che stai componendo.</p>
+          <p>Cerca una parola in italiano: troverai i segni corrispondenti nei dizionari SpreadTheSign e Signsuisse. Scegli un risultato per vederlo a schermo grande e aggiungerlo alla frase che stai componendo.</p>
         </div>
 
         <div class="search-box search-box-main">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input id="search-input" type="text" placeholder="Cerca una parola nel dizionario (es. ciao)" autocomplete="off">
+          <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="search-input" type="text" placeholder="Cerca una parola (es. ciao)" aria-label="Cerca una parola nel dizionario" autocomplete="off">
           <div id="search-results" class="search-results"></div>
         </div>
 
@@ -165,18 +178,18 @@
           <h2>Frase in costruzione</h2>
 
           <div class="phrase-fields">
-            <input id="phrase-name" type="text" placeholder="Nome frase (es. Buongiorno amico)">
-            <input id="phrase-tags" type="text" placeholder="Tag, separati da virgola (opzionale)">
+            <input id="phrase-name" type="text" placeholder="Nome frase (es. Buongiorno amico)" aria-label="Nome della frase">
+            <input id="phrase-tags" type="text" placeholder="Tag, separati da virgola (opzionale)" aria-label="Tag della frase, separati da virgola">
           </div>
 
-          <p class="section-hint">Passa il mouse su un segno per l'anteprima, cliccalo per vederlo a schermo grande, usa ✕ per toglierlo.</p>
+          <p class="section-hint"><span class="hover-only">Passa il mouse su un segno per l'anteprima. </span>Apri un segno per vederlo a schermo grande, usa la X per toglierlo.</p>
 
           <div id="phrase-words" class="phrase-words">
             <p class="empty-hint">Cerca una parola sopra e aggiungila alla frase.</p>
           </div>
 
           <div class="phrase-actions">
-            <button id="play-sequence" class="icon-btn icon-btn-lg" title="Riproduci frase" disabled>▶</button>
+            <button id="play-sequence" class="icon-btn icon-btn-lg" title="Riproduci frase" aria-label="Riproduci frase" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
             <button id="save-phrase" class="btn-primary" disabled>Salva frase</button>
           </div>
         </div>
@@ -186,7 +199,7 @@
     <section id="tab-saved" class="tab-panel">
       <div class="page-intro">
         <h1>Frasi salvate</h1>
-        <p>Le frasi che hai composto nel Dizionario, visibili solo a te. Passa il mouse su una frase per vederne l'anteprima segno per segno, cliccala per riprodurla a schermo grande. Puoi modificarne nome e tag o eliminarla.</p>
+        <p>Le frasi che hai composto nel Dizionario, visibili solo a te. <span class="hover-only">Passa il mouse su una frase per vederne l'anteprima segno per segno. </span>Aprila per riprodurla a schermo grande. Puoi modificarne nome e tag o eliminarla.</p>
       </div>
       <div id="saved-list" class="saved-list"></div>
     </section>
@@ -195,11 +208,11 @@
       <div id="glossario-grid-view">
         <div class="page-intro">
           <h1>Glossario per materia</h1>
-          <p>I segni della LIS raccolti per le materie del liceo. Ogni card mostra il segno della materia: passa il mouse per vederlo, cliccala per aprire tutti i segni di quell'argomento.</p>
+          <p>I segni della LIS raccolti per le materie del liceo. <span class="hover-only">Passa il mouse su una card per vedere il segno della materia. </span>Apri una materia per consultare tutti i suoi segni.</p>
         </div>
 
         <div class="new-category-box editor-only">
-          <input id="new-category-name" type="text" placeholder="Nuova materia (es. Scienze della Terra)">
+          <input id="new-category-name" type="text" placeholder="Nuova materia" aria-label="Nome della nuova materia">
           <button id="add-category-btn" class="btn-primary">Crea</button>
         </div>
 
@@ -207,87 +220,102 @@
       </div>
 
       <div id="glossario-detail-view" class="hidden">
-        <button id="back-to-glossario" class="btn-secondary back-btn">← Torna al Glossario</button>
+        <button id="back-to-glossario" class="back-btn"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Torna al Glossario</button>
 
         <div class="category-detail-header">
-          <h2 id="detail-category-name"></h2>
+          <h1 id="detail-category-name"></h1>
           <div class="detail-actions editor-only">
-            <button id="open-addword-btn" class="btn-primary">+ Aggiungi</button>
-            <button id="change-cover-btn" class="btn-secondary">Cambia copertina</button>
-            <button id="delete-category-btn" class="icon-btn btn-danger-icon" title="Elimina materia"></button>
+            <button id="open-addword-btn" class="btn-primary btn-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Aggiungi</button>
+            <button id="delete-category-btn" class="icon-btn btn-danger-icon" title="Elimina materia" aria-label="Elimina materia"></button>
           </div>
         </div>
 
         <div id="detail-cover" class="detail-cover editor-only">
           <div class="detail-cover-video"></div>
-          <div>
+          <div class="detail-cover-text">
             <p class="detail-cover-label">Copertina della card</p>
             <p id="detail-cover-title" class="detail-cover-title"></p>
           </div>
+          <button id="change-cover-btn" class="btn-secondary">Cambia copertina</button>
         </div>
 
-        <p class="section-hint">Passa il mouse su un segno per l'anteprima, cliccalo per vederlo a schermo grande con i controlli di riproduzione e velocità.</p>
-        <p class="section-hint editor-hint editor-only">Come editor puoi aggiungere segni con "+ Aggiungi" e toglierli con ✕. Per la copertina della card usa ★ su un segno della materia, oppure "Cambia copertina" per cercarne o registrarne uno nuovo.</p>
+        <p class="section-hint"><span class="hover-only">Passa il mouse su un segno per l'anteprima. </span>Apri un segno per vederlo a schermo grande e regolarne la velocità.</p>
+        <p class="section-hint editor-hint editor-only">Su ogni segno, la stella lo usa come copertina e la X lo toglie dalla materia.</p>
 
         <div id="detail-grid" class="category-grid"></div>
       </div>
     </section>
   </main>
 
-  <div id="player-modal" class="player-modal hidden">
+  <div id="player-modal" class="player-modal hidden" role="dialog" aria-modal="true" aria-labelledby="player-label">
     <div class="player-modal-content">
-      <button id="player-close" class="player-close icon-btn" title="Chiudi">✕</button>
+      <div class="modal-head">
+        <h2 id="player-label"></h2>
+        <button id="player-close" class="icon-btn modal-close" title="Chiudi" aria-label="Chiudi"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
       <video id="sequence-player" muted playsinline autoplay></video>
-      <p id="player-label" class="player-label"></p>
 
       <div class="player-transport">
-        <button id="player-restart" class="icon-btn" title="Torna all'inizio">⏮</button>
-        <button id="player-playpause" class="icon-btn icon-btn-lg" title="Play/Pausa">⏸</button>
+        <button id="player-restart" class="icon-btn icon-btn-lg" title="Torna all'inizio" aria-label="Torna all'inizio"><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg></button>
+        <button id="player-playpause" class="icon-btn icon-btn-lg" title="Play/Pausa" aria-label="Play/Pausa"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
       </div>
 
-      <div class="speed-control">
+      <label class="speed-control">
         <span>Velocità</span>
         <input id="speed-range" type="range" min="0.5" max="2" step="0.05" value="1">
         <span id="speed-value">1.00x</span>
-      </div>
+      </label>
     </div>
   </div>
 
-  <div id="addword-modal" class="player-modal hidden">
+  <div id="addword-modal" class="player-modal hidden" role="dialog" aria-modal="true" aria-labelledby="addword-title">
     <div class="player-modal-content addword-content">
-      <button id="addword-close" class="player-close icon-btn" title="Chiudi">✕</button>
-      <h3 id="addword-title" class="addword-title"></h3>
+      <div class="modal-head">
+        <h2 id="addword-title"></h2>
+        <button id="addword-close" class="icon-btn modal-close" title="Chiudi" aria-label="Chiudi"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
       <p id="addword-subtitle" class="addword-subtitle"></p>
+
       <div class="search-box addword-search">
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="addword-search" type="text" placeholder="Cerca su SpreadTheSign e Signsuisse" autocomplete="off">
+        <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="addword-search" type="text" placeholder="Cerca nei dizionari" aria-label="Cerca su SpreadTheSign e Signsuisse" autocomplete="off">
       </div>
       <div id="addword-results" class="search-results addword-results"></div>
-      <div class="addword-divider"><span>oppure</span></div>
-      <button id="addword-record-btn" class="btn-secondary record-trigger">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-        Registra un video
-      </button>
+
+      <div class="addword-divider"><span>oppure usa un tuo video</span></div>
+      <div class="addword-sources">
+        <button id="addword-record-btn" class="btn-secondary btn-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Registra un video</button>
+        <button id="addword-attach-btn" class="btn-secondary btn-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Allega un video</button>
+      </div>
+      <p class="addword-note">Puoi allegare un video dal telefono o dal computer, fino a 100 MB. L'audio viene rimosso.</p>
     </div>
   </div>
 
-  <div id="record-modal" class="player-modal hidden">
-    <div class="player-modal-content">
-      <button id="record-close" class="player-close icon-btn" title="Chiudi">✕</button>
-      <div class="record-stage">
-        <video id="record-preview" muted playsinline autoplay></video>
-        <div id="crop-box" class="crop-box hidden">
-          <span class="crop-handle" data-corner="nw"></span>
-          <span class="crop-handle" data-corner="ne"></span>
-          <span class="crop-handle" data-corner="sw"></span>
-          <span class="crop-handle" data-corner="se"></span>
+  <input id="attach-input" type="file" accept="video/*" class="hidden" aria-label="Scegli un video da allegare">
+
+  <div id="record-modal" class="player-modal hidden" role="dialog" aria-modal="true" aria-labelledby="record-heading">
+    <div class="player-modal-content record-content">
+      <div class="modal-head">
+        <h2 id="record-heading">Registra un video</h2>
+        <button id="record-close" class="icon-btn modal-close" title="Chiudi" aria-label="Chiudi"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+
+      <div class="record-stage-wrap">
+        <div class="record-stage">
+          <video id="record-preview" muted playsinline autoplay></video>
+          <div id="crop-box" class="crop-box hidden">
+            <span class="crop-handle" data-corner="nw"></span>
+            <span class="crop-handle" data-corner="ne"></span>
+            <span class="crop-handle" data-corner="sw"></span>
+            <span class="crop-handle" data-corner="se"></span>
+          </div>
         </div>
       </div>
-      <p id="record-status" class="player-label"></p>
+      <p id="record-status" class="record-status" role="status"></p>
 
       <div id="edit-panel" class="edit-panel hidden">
         <div class="edit-row-head">
-          <span>Durata: trascina i cursori per scegliere inizio e fine</span>
+          <span>Durata: trascina inizio e fine</span>
           <span id="trim-label" class="edit-value"></span>
         </div>
         <div class="trim-slider">
@@ -300,17 +328,18 @@
           <button id="crop-reset" type="button" class="link-btn">Ripristina</button>
         </div>
       </div>
-      <input id="record-title" type="text" placeholder="Nome del segno (es. nome scuola)" class="record-title-input">
+
+      <input id="record-title" type="text" placeholder="Nome del segno (es. accelerazione)" aria-label="Nome del segno" class="record-title-input">
       <div class="record-controls">
-        <button id="record-start-btn" class="btn-primary">● Registra</button>
-        <button id="record-stop-btn" class="btn-secondary hidden">■ Stop</button>
-        <button id="record-retry-btn" class="btn-secondary hidden">↺ Riprova</button>
+        <button id="record-start-btn" class="btn-primary btn-with-icon"><svg class="icon" aria-hidden="true"><use href="#i-record"/></svg>Registra</button>
+        <button id="record-stop-btn" class="btn-secondary btn-with-icon hidden"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+        <button id="record-retry-btn" class="btn-secondary btn-with-icon hidden"><svg class="icon" aria-hidden="true"><use href="#i-retry"/></svg><span id="record-retry-label">Riprova</span></button>
         <button id="record-save-btn" class="btn-primary" disabled>Usa questo segno</button>
       </div>
     </div>
   </div>
 
-  <div id="dialog-modal" class="dialog-modal hidden">
+  <div id="dialog-modal" class="dialog-modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="dialog-message">
     <div class="dialog-modal-content">
       <p id="dialog-message"></p>
       <div class="dialog-actions">
