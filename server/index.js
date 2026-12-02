@@ -18,8 +18,9 @@ app.use(cors({ origin: ALLOWED_ORIGINS }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// RENDER_GIT_COMMIT e' impostata da Render: permette di verificare quale versione e' online.
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, version: (process.env.RENDER_GIT_COMMIT || 'locale').slice(0, 7) });
 });
 
 app.get('/api/search', async (req, res) => {

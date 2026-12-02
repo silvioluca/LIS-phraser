@@ -196,6 +196,11 @@ export async function uploadVideo(blob, edits, { onProgress, signal }) {
   });
   const sig = await sigRes.json();
   if (!sigRes.ok) throw new Error(sig.error || 'Autorizzazione upload negata');
+  // Un server precedente al taglio dei video firma senza "params": caricando lo stesso
+  // si perderebbero taglio, ritaglio e rimozione dell'audio.
+  if (!sig.params) {
+    throw new Error('il server su Render non è aggiornato. In Render apri il servizio e scegli "Manual Deploy" e poi "Deploy latest commit", poi riprova.');
+  }
 
   const formData = new FormData();
   formData.append('file', blob);
